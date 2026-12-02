@@ -1,0 +1,29 @@
+# Dataset and generated data
+data/raw/
+data/processed/
+data/indexes/
+data/graph/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Frontend
+node_modules/
+.next/
+dist/
+build/
+
+# IDE and temporary files
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
