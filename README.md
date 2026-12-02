@@ -1,8 +1,31 @@
 # NexusTrace
 
-NexusTrace v0.1.0 is the local evidence foundation for the RAG Quest investigation platform. It indexes the MWI enterprise dataset and lets you trace a search hit back to an original page, document section, message, database row or log line. The pinned release contains **44 files and 52,389 evidence records**. Phase 1 runs offline after setup and needs no API key.
+NexusTrace v0.2.0 searches the MWI enterprise dataset, answers questions with citations and runs read-only analytics with source-row provenance. Its Phase 1 evidence store contains **44 files and 52,389 records**. Phase 2 adds local neural retrieval, a relationship graph, SQL and log tools, and optional hosted answer synthesis. Local commands work without an API key after the initial dependency and model downloads.
 
-## Windows quick start
+## Start Phase 2
+
+From the repository root in PowerShell, upgrade the environment and fetch the pinned CPU models. A completed Phase 1 store is reusable. On a fresh checkout, use `-FetchDataset` with setup and run `ingest` once before building either index.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+$python = '.\.venv\Scripts\python.exe'
+& $python -m scripts.fetch_models
+& $python -m backend.nexustrace index-dense
+& $python -m backend.nexustrace graph-build
+& $python -m backend.nexustrace retrieve "monthly uptime credits" --source-type document --limit 3
+& $python -m backend.nexustrace retrieve "self-service agency reporting" --source-type email --thread-context
+& $python -m backend.nexustrace ask "Who leads project PRJ-12?"
+& $python -m backend.nexustrace text-to-sql "How many projects are there where status is DELAYED?"
+& $python -m backend.nexustrace log-query "SELECT txn_id, event_type, line_number FROM log_payment_gateway ORDER BY line_number LIMIT 3"
+& $python -m backend.nexustrace entity "U-011"
+& $python -m backend.nexustrace expand "PRJ-12" --limit 5
+```
+
+`schema` lists the discovered SQL and log relations. `sql` and `log-query` accept positional parameters as a JSON array with `--params`. `ask` returns a structured calculation for supported numerical and direct lookup questions. For narrative questions it returns cited local excerpts, or synthesizes an answer when a hosted provider is explicitly selected. For provider selection, SQL examples, local question grammar and provenance details, see the [Phase 2 technical guide](docs/phase-2.md).
+
+Run `& $python -m unittest discover -s tests` for regression tests, `& $python -m evaluation.compare` for retrieval metrics and `& $python -m evaluation.answer_compare` for answer-status and citation coverage. The [Phase 2 development report](docs/phase-2-report.md) records measured results, the two official sample runs and operating limits.
+
+## Phase 1 setup and source inspection
 
 Use 64-bit CPython 3.12 with the Windows Python launcher, Git and PowerShell. Run from the repository root, including in the VS Code terminal. Setup installs pinned parser dependencies and checks SQLite FTS5 support. The optional dataset step reuses a matching clean checkout or clones the pinned revision into `data/raw/mwi_dataset`.
 
@@ -19,7 +42,7 @@ $hits = & $python -m backend.nexustrace lookup "PRJ-05" --limit 1 | ConvertFrom-
 
 In VS Code, select `.venv\Scripts\python.exe` as the project interpreter. On another platform, create a Python 3.12 virtual environment, install `requirements.txt`, and run the same Python modules. The verified setup is Windows x64. The package also defines a `nexustrace` console entry point for users who install the project itself.
 
-## Commands
+## Evidence foundation commands
 
 | Command | Output and behavior |
 | --- | --- |

@@ -1,0 +1,18 @@
+[
+  {"split":"dev","question":"Which service credits apply if a hosting vendor misses monthly uptime commitments?","gold":["[DOC: Vendor_SLA_Cloud_Hosting.docx#b9-12]"]},
+  {"split":"dev","question":"What must a legitimate rights-holder notice contain before a copyright complaint can be processed?","gold":["[DOC: Copyright_and_DMCA_Compliance_SOP.pdf#p2]"]},
+  {"split":"dev","question":"Which project delivery date and department are recorded for PRJ-12?","gold":["[SQL: projects:PRJ-12]"]},
+  {"split":"dev","question":"Which chat message reported banning fourteen automated viewers for posting fraudulent coupon links?","gold":["[SLACK: SL-0030]"]},
+  {"split":"dev","question":"Who updated all staff on hardware token rotation reaching 96 percent completion?","gold":["[EMAIL: EM-0008]"]},
+  {"split":"dev","question":"Where is the fee calculation for a virtual Super-Crown gift illustrated?","gold":["[DOC: Virtual_Currency_Economy_Design.pdf#p2]"]},
+  {"split":"dev","question":"Find the AUTH_INIT gateway event with reference PGW-0000005.","gold":["[LOG: payment_gateway.csv:15]"]},
+  {"split":"dev","question":"Why did CSV pagination delay the self-service reporting project for large agencies?","gold":["[EMAIL: EM-0080]"]},
+  {"split":"holdout","question":"Which SDK transport fallback handles a mobile handoff from Wi-Fi to cellular?","gold":["[DOC: WebRTC_Low_Latency_SDK_Overview.pdf#p2]"]},
+  {"split":"holdout","question":"What is the response time for a live copyright removal on a moderator shift?","gold":["[DOC: Moderation_Team_Shift_Schedule_Nov2026.pdf#p3]"]},
+  {"split":"holdout","question":"Which claimant filed strike STR-001 and which recording was identified?","gold":["[SQL: dmca_strikes:STR-001]"]},
+  {"split":"holdout","question":"Where did Partnerships report that OrionBlade and CobaltQuest both passed penny-drop verification?","gold":["[EMAIL: EM-0025]"]},
+  {"split":"holdout","question":"Find the AV1 stream start for CR-198 on ingest-bom-04 at 07:08:47 UTC.","gold":["[LOG: rtmp_ingest.log:21]"]},
+  {"split":"holdout","question":"Which incident registry entry records the Mumbai CDN edge cache miss spike?","gold":["[SQL: incidents:INC-2026-008]"]},
+  {"split":"official","question":"Which creator received a major Q3 payout despite failing mandatory onboarding requirements? How much was paid, and who approved it?","gold":["[EMAIL: EM-0014]","[SQL: payouts:PAY-8801]","[SLACK: SL-0197]"]},
+  {"split":"official","question":"Which bucket caused the PII and SDK exposure, what files were inside, and which security standard did it violate?","gold":["[EMAIL: EM-0048]","[DOC: Cloud_Configuration_Standard.pdf#p2]","[SQL: incidents:INC-2026-019]"]}
+]

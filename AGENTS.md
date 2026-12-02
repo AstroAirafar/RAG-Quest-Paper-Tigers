@@ -2,7 +2,16 @@
 
 ## Current milestone
 
-Phase 1 (v0.1.0) delivers the audited dataset, provenance-preserving readers, persistent evidence, exact and lexical search, a CLI, tests and local documentation. New development phases require a separate user request. Embeddings, semantic retrieval, text-to-SQL, log analytics tools, entity graphs, Q&A, agents, APIs, UI and deployment belong to later milestones.
+Phase 2 (v0.2.0) extends the v0.1.0 evidence foundation with CPU neural retrieval, structured analytics, an evidence-backed entity graph and baseline CLI Q&A. Preserve the five Phase 1 commands and their store contract. Investigation agents, iterative orchestration, reports for investigated cases, HTTP APIs, a UI and deployment require a subsequent milestone request.
+
+## Phase 2 contracts
+
+- Keep derived model assets, vector chunks and graph tables separate from the original evidence. Bind every derived result to the input snapshot. Use the original evidence ID for citations. Rebuild dependent indexes after ingestion or changes to their model or schema.
+- Use the pinned BGE encoder and MS MARCO cross-encoder locally. Rank with lexical, semantic and exact candidates, bound reranking, preserve native ID hits and apply metadata filters before ranking. Tune on development labels only. Keep holdout and official sample questions outside production code.
+- Discover SQL and log relations from the committed Phase 1 manifest and records. Execute a single validated read-only query on allowlisted relations with resource limits. Keep positional parameters, the full contributing evidence register and row-level mappings with calculations. Use integer paise or exact INR functions for money and declare the deduplication grain.
+- Keep ambiguous aliases distinct. Report a graph relationship with its backing source and distinguish structured relationships from mentions. Source references, cited verbatim support and semantic entailment have different meanings.
+- Keep local retrieval, analytics and graph commands usable without provider credentials. Hosted Q&A sends bounded evidence only to the selected provider. Keep keys in environment variables. Report provider failures to the caller.
+- Run the fixture tests and the local retrieval comparison for changes to Phase 2. Record model revisions, configuration, development/holdout metrics and known failure modes.
 
 ## Source integrity
 

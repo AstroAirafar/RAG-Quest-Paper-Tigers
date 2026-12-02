@@ -3,6 +3,8 @@ data/raw/
 data/processed/
 data/indexes/
 data/graph/
+data/models/
+data/evaluation/
 
 # Python
 .venv/

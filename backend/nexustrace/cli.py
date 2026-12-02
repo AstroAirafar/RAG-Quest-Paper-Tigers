@@ -36,6 +36,10 @@ def _parser() -> argparse.ArgumentParser:
             cmd.add_argument("--offset", type=int, default=0)
         if name == "inspect":
             cmd.add_argument("evidence_id")
+    from . import analytics, graph, qa
+    from .retrieval import cli as retrieval_cli
+    for module in (analytics, graph, qa, retrieval_cli):
+        module.register(actions)
     return cli
 
 
@@ -84,7 +88,9 @@ def main(argv=None) -> int:
     args = _parser().parse_args(argv)
     try:
         code = 0
-        if args.command in {"audit", "ingest"}:
+        if hasattr(args, "phase2_handler"):
+            result = args.phase2_handler(args)
+        elif args.command in {"audit", "ingest"}:
             result, code = _build(args)
         else:
             with store.open_store(args.store) as conn:
