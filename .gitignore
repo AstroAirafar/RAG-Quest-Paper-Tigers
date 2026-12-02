@@ -10,11 +10,30 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+*.egg-info/
+tmp/
+*.db
+*.sqlite
+*.sqlite3*
+*.db-journal
+*.db-wal
+*.db-shm
+*.db-*
+.coverage
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
 
 # Environment and secrets
 .env
 .env.*
 !.env.example
+.aws/
+.secrets/
+secrets/
+credentials/
 
 # Frontend
 node_modules/
@@ -27,3 +46,5 @@ build/
 *.log
 .DS_Store
 Thumbs.db
+
+/RAG_Quest_Development_Blueprint.pdf
