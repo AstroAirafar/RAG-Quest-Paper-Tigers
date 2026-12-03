@@ -1,6 +1,6 @@
 # Phase 1 architecture
 
-This is the persistent evidence contract used by v0.2.0. The [Phase 2 technical guide](phase-2.md) describes the indexes and tools layered on this snapshot.
+This is the persistent evidence contract introduced in Phase 1 and preserved by v0.3.0. The [Phase 2 technical guide](phase-2.md) describes the indexes and tools layered on this snapshot; the [Phase 3 guide](phase-3.md) describes investigation and API behavior.
 
 NexusTrace builds a versioned, local SQLite snapshot from an immutable dataset checkout. All five CLI operations run in one Python process. Readers stream log records and SQL rows. The directory and message JSON arrays fit in memory at this revision. SQLite holds the evidence, exact index, full-text index and authoritative ingestion manifest in a single transaction.
 

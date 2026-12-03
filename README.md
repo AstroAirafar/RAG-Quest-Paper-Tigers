@@ -1,8 +1,8 @@
 # NexusTrace
 
-NexusTrace v0.2.0 searches the MWI enterprise dataset, answers questions with citations and runs read-only analytics with source-row provenance. Its Phase 1 evidence store contains **44 files and 52,389 records**. Phase 2 adds local neural retrieval, a relationship graph, SQL and log tools, and optional hosted answer synthesis. Local commands work without an API key after the initial dependency and model downloads.
+NexusTrace v0.3.0 searches the MWI enterprise dataset, answers questions with citations, runs read-only analytics and performs bounded multi-source investigations. The Phase 1 evidence store contains **44 files and 52,389 records**. Phase 2 adds local neural retrieval, an evidence-backed graph, and SQL and log tools. Phase 3 adds iterative investigation, claim checks and a loopback-only API. Local functions work without provider credentials after the initial dependency and model downloads.
 
-## Start Phase 2
+## Start the Phase 2 foundation
 
 From the repository root in PowerShell, upgrade the environment and fetch the pinned CPU models. A completed Phase 1 store is reusable. On a fresh checkout, use `-FetchDataset` with setup and run `ingest` once before building either index.
 
@@ -23,7 +23,19 @@ $python = '.\.venv\Scripts\python.exe'
 
 `schema` lists the discovered SQL and log relations. `sql` and `log-query` accept positional parameters as a JSON array with `--params`. `ask` returns a structured calculation for supported numerical and direct lookup questions. For narrative questions it returns cited local excerpts, or synthesizes an answer when a hosted provider is explicitly selected. For provider selection, SQL examples, local question grammar and provenance details, see the [Phase 2 technical guide](docs/phase-2.md).
 
-Run `& $python -m unittest discover -s tests` for regression tests, `& $python -m evaluation.compare` for retrieval metrics and `& $python -m evaluation.answer_compare` for answer-status and citation coverage. The [Phase 2 development report](docs/phase-2-report.md) records measured results, the two official sample runs and operating limits.
+## Run an investigation
+
+The bounded investigator decomposes questions, searches across source families, follows evidence-backed graph and SQL links, checks claim citations and returns coverage gaps. It supports `deep`, `case_report` and `quick` modes:
+
+```powershell
+& $python -m backend.nexustrace investigate "Which creator received a major Q3 payout despite failing mandatory onboarding requirements? How much was paid, and who approved it?" --mode deep
+& $python -m backend.nexustrace investigate "Which bucket caused the PII and SDK exposure, what files were inside, and which security standard did it violate?" --mode case_report
+& $python -m backend.nexustrace serve
+```
+
+The unauthenticated API binds to loopback only. It exposes `/health`, `POST /api/ask`, `POST /api/investigations`, `POST /api/evidence/search` and `GET /api/evidence/{evidence_id}`. See the [Phase 3 guide](docs/phase-3.md) before exposing evidence or selecting a hosted provider.
+
+Run `& $python -m unittest discover -s tests` for regression tests, `& $python -m evaluation.compare` for retrieval metrics, `& $python -m evaluation.answer_compare` for baseline Q&A, and `& $python -m evaluation.investigation_compare` for investigation completeness, citation recall and abstention. The [Phase 2 report](docs/phase-2-report.md) and [Phase 3 report](docs/phase-3-report.md) record measured results and limitations.
 
 ## Phase 1 setup and source inspection
 

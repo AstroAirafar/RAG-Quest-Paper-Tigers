@@ -36,9 +36,9 @@ def _parser() -> argparse.ArgumentParser:
             cmd.add_argument("--offset", type=int, default=0)
         if name == "inspect":
             cmd.add_argument("evidence_id")
-    from . import analytics, graph, qa
+    from . import analytics, api, graph, investigation, qa
     from .retrieval import cli as retrieval_cli
-    for module in (analytics, graph, qa, retrieval_cli):
+    for module in (analytics, graph, qa, investigation, api, retrieval_cli):
         module.register(actions)
     return cli
 

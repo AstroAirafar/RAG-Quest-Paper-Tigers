@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-Phase 2 (v0.2.0) extends the v0.1.0 evidence foundation with CPU neural retrieval, structured analytics, an evidence-backed entity graph and baseline CLI Q&A. Preserve the five Phase 1 commands and their store contract. Investigation agents, iterative orchestration, reports for investigated cases, HTTP APIs, a UI and deployment require a subsequent milestone request.
+Phase 3 (v0.3.0) extends the v0.2.0 evidence foundation with bounded iterative investigation, claim-level citation checks, structured case reports and a loopback-only FastAPI service. Preserve the five Phase 1 commands and the Phase 2 store and retrieval contracts. Do not add a frontend, public deployment or remote API binding without a separate milestone request.
 
 ## Phase 2 contracts
 
@@ -12,6 +12,15 @@ Phase 2 (v0.2.0) extends the v0.1.0 evidence foundation with CPU neural retrieva
 - Keep ambiguous aliases distinct. Report a graph relationship with its backing source and distinguish structured relationships from mentions. Source references, cited verbatim support and semantic entailment have different meanings.
 - Keep local retrieval, analytics and graph commands usable without provider credentials. Hosted Q&A sends bounded evidence only to the selected provider. Keep keys in environment variables. Report provider failures to the caller.
 - Run the fixture tests and the local retrieval comparison for changes to Phase 2. Record model revisions, configuration, development/holdout metrics and known failure modes.
+
+## Phase 3 contracts
+
+- Treat orchestration as bounded control flow over existing retrieval, analytics and graph components. Set explicit iteration, evidence, tool-call and time budgets; never allow a model to execute arbitrary tools or SQL.
+- Keep evidence IDs and citations bound to one immutable dataset revision. Verify claims against cited evidence; lexical/verbatim checks establish support provenance, not semantic entailment.
+- Separate recorded facts, calculations, policy comparisons and inferred relationships. Use deterministic SQL/integer paise for financial claims. Policy overlap is a review signal, not an automatic violation finding.
+- Default to local/offline operation. The unauthenticated API must bind to loopback only, bound request sizes and return provider/service failures explicitly. Do not log or persist raw provider prompts, answers or restricted source text.
+- Evaluate answer-component completeness separately from target-citation recall and abstention. Keep official and holdout questions out of production logic. Report actual dataset revision, metrics, and unverified live-provider or clean-install checks.
+- Bind financial reconciliation to one cited ledger row and include genuine arithmetic discrepancies. Bind incident SLA values to the recorded severity and labelled policy columns. Distinguish resolved citations from semantically supported claims in release reports.
 
 ## Source integrity
 

@@ -1,0 +1,58 @@
+[
+  {
+    "split": "independent",
+    "question": "What gross amount, platform fee, and net amount are recorded for payout PAY-8003?",
+    "gold": ["[SQL: payouts:PAY-8003]"]
+  },
+  {
+    "split": "independent",
+    "question": "Which analyst ID and reason were recorded for fraud override OVR-109?",
+    "gold": ["[SQL: fraud_overrides:OVR-109]"]
+  },
+  {
+    "split": "independent",
+    "question": "What employee ID and revocation timestamp are recorded for permission PERM-0001?",
+    "gold": ["[SQL: role_permissions:PERM-0001]"]
+  },
+  {
+    "split": "independent",
+    "question": "What severity, detection timestamp, and notification timestamp are recorded for incident INC-2026-010?",
+    "gold": ["[SQL: incidents:INC-2026-010]"]
+  },
+  {
+    "split": "independent",
+    "question": "Who leads project PRJ-15, and what target date is recorded?",
+    "gold": ["[SQL: projects:PRJ-15]", "[SQL: employees:EMP-031]"]
+  },
+  {
+    "split": "independent",
+    "question": "Who filed strike STR-005, and what current status is recorded?",
+    "gold": ["[SQL: dmca_strikes:STR-005]"]
+  },
+  {
+    "split": "independent",
+    "question": "What immediate response steps does the Trust & Safety Anti-Fraud policy prescribe for implicated creators and offending viewer accounts?",
+    "gold": ["[DOC: Trust_and_Safety_Anti_Fraud_Policy.pdf#p3]"]
+  },
+  {
+    "split": "independent",
+    "question": "What acknowledgement SLA and notification window apply to the SEV-2 rating recorded for incident INC-2026-020?",
+    "gold": ["[SQL: incidents:INC-2026-020]", "[DOC: sre_oncall_runbook.md#L21-L30]"]
+  },
+  {
+    "split": "independent",
+    "question": "For transaction TXN-00001, what amount was recorded and which gateway stages are logged?",
+    "gold": [
+      "[SQL: transactions:TXN-00001]",
+      "[LOG: payment_gateway.csv:2]",
+      "[LOG: payment_gateway.csv:3]",
+      "[LOG: payment_gateway.csv:4]",
+      "[LOG: payment_gateway.csv:24]"
+    ]
+  },
+  {
+    "split": "independent",
+    "question": "Does gross less the platform fee reconcile to net for payout PAY-8001?",
+    "gold": ["[SQL: payouts:PAY-8001]"]
+  }
+]

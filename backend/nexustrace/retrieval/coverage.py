@@ -24,10 +24,15 @@ _QUESTION = re.compile(r"\b(?:who|whose|what|which|when|why|where|how)\b", re.I)
 
 
 def clauses(question):
-    return [part.strip(" ,?.") for part in re.split(
+    parts = [part.strip(" ,?.") for part in re.split(
         r"\?\s*|[,;]\s*(?=(?:and\s+)?(?:who|what|which|when|why|where|how)\b)|"
         r"\s+and\s+(?=(?:who|what|which|when|why|where|how)\b)", question, flags=re.I)
         if part.strip(" ,?.")]
+    if (len(parts) > 1 and IDENTIFIER.search(parts[0])
+            and not re.search(r"\b(?:who|what|which|when|why|where|how)\b", parts[0], re.I)):
+        parts[1] = parts[0] + " " + parts[1]
+        parts.pop(0)
+    return parts
 
 
 def compound(question):
@@ -192,6 +197,17 @@ def assemble(conn, question, global_hits, families):
 
 def retrieve_compound(store_path, question, global_hits, limit, options):
     from .search import Filters, retrieve
+    table = relation(question)
+    keys = set(IDENTIFIER.findall(question))
+    # A named row supplies its fields and declared references directly. Policy,
+    # causal and documentary questions still require source-specific retrieval.
+    if len(keys) == 1 and table and not re.search(
+        r"policy|standard|requirement|sla|window|why did|containment|\bbucket\b|\bfiles?\b",
+        question, re.I,
+    ):
+        with open_store(store_path) as conn:
+            if any(json.loads(row["locator"])["table"] == table for row in _rows_for_ids(conn, keys)):
+                return assemble(conn, question, global_hits, {})[:limit]
     first = clauses(question)[0]
     families = {}
     for source_type in ("email","slack","document"):

@@ -9,11 +9,12 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 from backend.nexustrace.providers import Provider, configured
-from backend.nexustrace import store
+from backend.nexustrace import analytics, store
+from backend.nexustrace.investigation import Investigator
 from backend.nexustrace.model import Record, evidence_id
 from backend.nexustrace.qa import _quotes, _synthesize, _uncovered_named_terms, ask, make_planner
 from backend.nexustrace.answers import _kyc_observation, compose
-from backend.nexustrace.retrieval.coverage import compound
+from backend.nexustrace.retrieval.coverage import clauses, compound
 
 
 class ProviderTests(unittest.TestCase):
@@ -49,6 +50,18 @@ class ProviderTests(unittest.TestCase):
                 Provider("openai", "test", "secret").complete("s", "q")
             self.assertNotIn("secret", str(ctx.exception))
 
+    def test_transient_provider_failure_retries_with_a_bounded_attempt_count(self):
+        response = io.BytesIO(json.dumps({"choices": [{"message": {"content": "response"}}]}).encode())
+        with patch("backend.nexustrace.providers.build_opener") as op, \
+             patch("backend.nexustrace.providers.time.sleep"):
+            op.return_value.open.side_effect = [
+                HTTPError("https://example.invalid", 503, "unavailable", {}, None),
+                response,
+            ]
+            provider = Provider("openai", "test-model", "unit-test-key", retries=1)
+            self.assertEqual(provider.complete("system", "question"), "response")
+            self.assertEqual(op.return_value.open.call_count, 2)
+
 
 class AnswerTests(unittest.TestCase):
     def setUp(self):
@@ -62,6 +75,68 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(claim["citations"], [self.source["citation"]])
         self.assertEqual(_quotes("Where is Atlantis?", [self.source]), [])
 
+    def test_quote_ranking_prefers_the_requested_phrase_over_contextual_terms(self):
+        question = "What is the response time for a live copyright removal on a moderator shift?"
+        passage = (
+            "Live moderator shift response time is two minutes.\n\n"
+            "First-response: Live copyright removal complaints are escalated immediately."
+        )
+        source = dict(self.source, text=passage, passage=passage)
+        claim, = _quotes(question, [source])
+        self.assertIn("copyright removal", claim["text"].casefold())
+
+    def test_temporal_answer_rejects_nearby_sla_and_selects_matching_action(self):
+        question = "What is the response time for a live copyright removal on a moderator shift?"
+        unrelated = dict(
+            self.source,
+            evidence_id="ev_unrelated",
+            citation="[DOC: shift#p2]",
+            text="Live copyright complaints are routed immediately.\n\n"
+                 "Strike appeals require initial triage within 24 hours.",
+            passage="Live copyright complaints are routed immediately.\n\n"
+                    "Strike appeals require initial triage within 24 hours.",
+        )
+        relevant = dict(
+            self.source,
+            evidence_id="ev_relevant",
+            citation="[DOC: shift#p3]",
+            text="Escalation Category First-Response Resolution Mandatory Escalation Contact\n"
+                 "SLA SLA\nLive DMCA Takedown 30 minutes <= 4 hours.",
+            passage="Escalation Category First-Response Resolution Mandatory Escalation Contact\n"
+                    "SLA SLA\nLive DMCA Takedown 30 minutes <= 4 hours.",
+        )
+        claims = _quotes(question, [unrelated, relevant], max_results=5)
+        self.assertEqual(len(claims), 1)
+        self.assertEqual(claims[0]["citations"], ["[DOC: shift#p3]"])
+        self.assertIn("First-Response", claims[0]["text"])
+        self.assertIn("30 minutes", claims[0]["text"])
+
+    def test_leading_identifier_context_is_attached_to_the_first_question_component(self):
+        question = "For transaction TXN-00001, what amount was recorded and which gateway stages are logged?"
+        self.assertEqual(
+            clauses(question),
+            [
+                "For transaction TXN-00001 what amount was recorded",
+                "which gateway stages are logged",
+            ],
+        )
+
+    def test_local_answer_excerpt_does_not_cut_a_token_at_the_size_limit(self):
+        passage = "review status" + " ok " * 394 + "can continue."
+        source = dict(self.source, text=passage, passage=passage)
+        claim, = _quotes("What is the review status?", [source])
+        self.assertNotEqual(claim["text"][-2:], "ca")
+        evidence = {
+            "ev_a": {
+                "evidence_id": "ev_a", "citation": self.source["citation"],
+                "source_type": "document", "source_id": "ID-10",
+                "source_path": "docs/example", "text": passage, "metadata": {},
+            }
+        }
+        verified, rejected = Investigator._verify_claims([claim], evidence)
+        self.assertEqual(len(verified), 1)
+        self.assertEqual(rejected, [])
+
     def test_local_answers_require_named_subject_support(self):
         source = dict(self.source, text="Bank account number is 12345.", passage="Bank account number is 12345.")
         question = "What is the bank account number for Atlantis?"
@@ -70,6 +145,15 @@ class AnswerTests(unittest.TestCase):
         source["text"] = source["passage"] = "Atlantis bank account number is 12345."
         self.assertEqual(_uncovered_named_terms(question, [source]), [])
         self.assertEqual(_quotes(question, [source])[0]["text"], source["passage"])
+
+    def test_local_quotes_require_the_requested_record_identifier(self):
+        question = "What notification window applies to incident INC-2026-020 with severity SEV-2?"
+        source = dict(
+            self.source,
+            text="The two-hour notification window is described for SEV-1, SEV-2, and SEV-3 generally.",
+            passage="The two-hour notification window is described for SEV-1, SEV-2, and SEV-3 generally.",
+        )
+        self.assertEqual(_quotes(question, [source]), [])
 
     def test_ask_abstains_when_retrieved_sources_miss_named_subject(self):
         question = "What is the current bank account number for Atlantis?"
@@ -93,6 +177,29 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(result["claims"], [])
         self.assertIn("atlantis", result["answer"])
 
+    def test_auto_numeric_planning_falls_back_to_retrieved_evidence(self):
+        question = "How many giraffes are described in the report?"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "evidence.sqlite3"
+            record = Record("document", "DOC-2", {"page": 1},
+                            "The report describes two giraffes in the exhibit.",
+                            "[DOC: exhibit#p1]")
+            with store.rebuild(path) as conn:
+                store.insert(conn, "docs/exhibit.pdf", evidence_id("fixture", "docs/exhibit.pdf",
+                            record.locator), record)
+                store.finish(conn, {"dataset_revision": "fixture", "totals": {"parsed": 1}})
+            with store.open_store(path) as conn:
+                hit = dict(conn.execute("SELECT evidence_id,source_type,source_path,source_id,citation,locator,text "
+                                        "FROM evidence").fetchone())
+            hit["excerpt"] = hit.pop("text")
+            with patch("backend.nexustrace.analytics.text_to_sql",
+                       side_effect=analytics.UnsupportedQuestion("unsupported local question")):
+                with patch("backend.nexustrace.retrieval.retrieve", return_value=[hit]):
+                    result = ask(path, question, index_path=Path(tmp) / "index.sqlite3",
+                                 model_dir=Path(tmp) / "models", provider=None)
+        self.assertEqual(result["status"], "excerpts")
+        self.assertEqual(result["claims"][0]["citations"], ["[DOC: exhibit#p1]"])
+
     def test_kyc_status_accepts_formal_and_conversational_evidence(self):
         self.assertEqual(_kyc_observation("KYC status at disbursement: PENDING"),
                          ("disbursement", "PENDING"))
@@ -115,11 +222,43 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(result["claims"][0]["citations"], ["[SQL: incidents:INC-2026-008]"])
         self.assertIn("INC-2026-008", result["claims"][0]["text"])
 
+    def test_permission_fields_resolve_the_employee_and_revocation_timestamp(self):
+        question = "Which employee was granted permission PERM-0001, and when was it revoked?"
+        with sqlite3.connect(":memory:") as conn:
+            conn.execute("CREATE TABLE evidence (evidence_id TEXT, metadata TEXT)")
+            conn.executemany("INSERT INTO evidence VALUES (?,?)", [
+                ("ev_permission", json.dumps({"row": {
+                    "perm_id": "PERM-0001", "emp_id": "EMP-087",
+                    "revoked_at": "2026-09-01T00:00:00Z",
+                }})),
+                ("ev_employee", json.dumps({"row": {
+                    "emp_id": "EMP-087", "name": "Example Employee",
+                }})),
+            ])
+            hits = [
+                {
+                    "evidence_id": "ev_permission", "source_id": "PERM-0001",
+                    "citation": "[SQL: role_permissions:PERM-0001]",
+                    "locator": {"table": "role_permissions", "primary_key": {"perm_id": "PERM-0001"}},
+                    "scores": {"coverage_role": "primary", "corroborated": True},
+                },
+                {
+                    "evidence_id": "ev_employee", "source_id": "EMP-087",
+                    "citation": "[SQL: employees:EMP-087]",
+                    "scores": {"coverage_role": "related_row"},
+                },
+            ]
+            result = compose(None, conn, question, hits)
+        self.assertEqual(result["status"], "answered")
+        self.assertTrue(any("Example Employee" in claim["text"] for claim in result["claims"]))
+        self.assertTrue(any("2026-09-01" in claim["text"] for claim in result["claims"]))
+        self.assertIn("[SQL: employees:EMP-087]", result["claims"][0]["citations"])
+
     def test_hosted_claims_require_supplied_ids_and_verbatim_support(self):
-        support = {"id": "ev_a", "quote": "six days"}
+        support = {"id": "ev_a", "quote": self.source["text"]}
         provider = Mock()
         def result(item):
-            return json.dumps({"claims": [{"text": "Reviews occur every six days.", "support": [item]}]})
+            return json.dumps({"claims": [{"text": self.source["text"], "support": [item]}]})
         provider.complete.return_value = result(support)
         claim, = _synthesize(provider, "Review interval?", [self.source])
         self.assertEqual(claim["citations"], [self.source["citation"]])
@@ -127,6 +266,12 @@ class AnswerTests(unittest.TestCase):
             provider.complete.return_value = result(item)
             with self.assertRaises(ValueError):
                 _synthesize(provider, "Review interval?", [self.source])
+        provider.complete.return_value = json.dumps({
+            "claims": [{"text": "Reviews occur every six days.",
+                        "support": [{"id": "ev_a", "quote": self.source["text"]}]}]
+        })
+        with self.assertRaisesRegex(ValueError, "exact quotation"):
+            _synthesize(provider, "Review interval?", [self.source])
 
     def test_sql_planner_receives_schema_and_requires_structured_params(self):
         provider = Mock()

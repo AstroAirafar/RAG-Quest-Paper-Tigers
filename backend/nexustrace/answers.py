@@ -14,6 +14,7 @@ from .retrieval.coverage import clauses
 # for the current source schema can be filled. Null values remain unresolved.
 _FIELDS = {
     "creator_id": r"creator|payee|recipient",
+    "emp_id": r"\bemployee\b|\bstaff\b|grantee|holder",
     "approved_by": r"approv|authoriz",
     "net_inr": r"\bnet\b|how much|amount paid|amount disbursed",
     "gross_inr": r"gross",
@@ -28,6 +29,7 @@ _FIELDS = {
     "severity": r"severity|priority",
     "detected_at": r"detect",
     "notified_at": r"notif",
+    "revoked_at": r"revok\w*|revocation",
     "paid_at": r"when .*paid|payment date|disbursement date",
     "claimant": r"claimant|who filed",
     "content_reference": r"recording|content|which work",
@@ -184,7 +186,7 @@ def compose(store_path, conn, question, hits):
     if "events" in requested:
         events = by_role.get("transaction_event",[])
         if events:
-            claims.append(_claim("Observed gateway events: " + ", ".join(metadata(h)["fields"]["event_type"]
+            claims.append(_claim("Gateway event types: " + ", ".join(metadata(h)["fields"]["event_type"]
                                   for h in events) + ".", *events))
         else:
             missing.append("Gateway events for this transaction.")
