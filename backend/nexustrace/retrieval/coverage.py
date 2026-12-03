@@ -26,7 +26,8 @@ _QUESTION = re.compile(r"\b(?:who|whose|what|which|when|why|where|how)\b", re.I)
 def clauses(question):
     parts = [part.strip(" ,?.") for part in re.split(
         r"\?\s*|[,;]\s*(?=(?:and\s+)?(?:who|what|which|when|why|where|how)\b)|"
-        r"\s+and\s+(?=(?:who|what|which|when|why|where|how)\b)", question, flags=re.I)
+        r"\s+and\s+(?=(?:who|what|which|when|why|where|how|also\s+(?:list|show|identify|explain|calculate))\b)|"
+        r"[.;]\s*(?=(?:also\s+)?(?:list|show|identify|explain|calculate)\b)", question, flags=re.I)
         if part.strip(" ,?.")]
     if (len(parts) > 1 and IDENTIFIER.search(parts[0])
             and not re.search(r"\b(?:who|what|which|when|why|where|how)\b", parts[0], re.I)):

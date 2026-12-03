@@ -1,8 +1,11 @@
 """Expose source rows and parsed log fields from the same Phase 1 snapshot."""
 
+from collections import OrderedDict
+from copy import deepcopy
 import json
 from pathlib import Path
 import re
+import threading
 
 from ..store import manifest_for, open_store
 
@@ -17,10 +20,18 @@ _NUMERIC_LOG_FIELDS = {
     "pid", "mature_flag",
 }
 _RESERVED = {"source_path", "line_number", "end_line_number", "event_utc", "raw_text"}
+_CACHE = OrderedDict()
+_CACHE_LOCK = threading.Lock()
 
 
 def catalog(conn):
     manifest = manifest_for(conn)
+    identity = (manifest.get("dataset_revision"), manifest.get("content_sha256"), manifest.get("pipeline_version"))
+    if all(identity):
+        with _CACHE_LOCK:
+            if identity in _CACHE:
+                _CACHE.move_to_end(identity)
+                return deepcopy(_CACHE[identity])
     tables = {}
 
     def add(name, info):
@@ -59,8 +70,15 @@ def catalog(conn):
                       event_utc="TEXT", raw_text="TEXT")
         add(name, {"source_type": "log", "source_path": path, "columns": fields,
                    "primary_key": ["line_number"], "foreign_keys": [], "row_count": entry["parsed"]})
-    return {"dataset_revision": manifest["dataset_revision"],
-            "content_sha256": manifest["content_sha256"], "tables": tables}
+    result = {"dataset_revision": manifest["dataset_revision"],
+              "content_sha256": manifest["content_sha256"], "tables": tables}
+    if all(identity):
+        with _CACHE_LOCK:
+            _CACHE[identity] = deepcopy(result)
+            _CACHE.move_to_end(identity)
+            while len(_CACHE) > 8:
+                _CACHE.popitem(last=False)
+    return result
 
 
 def schema(store_path: Path):

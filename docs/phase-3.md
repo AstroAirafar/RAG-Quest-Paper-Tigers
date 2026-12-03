@@ -45,6 +45,8 @@ The service is unauthenticated and `serve` accepts loopback addresses. Requests 
 | `POST /api/evidence/search` | `{"query":"...","source_type":"email","limit":10}`. `source_type` is optional and `limit` is 1–30. |
 | `GET /api/evidence/{evidence_id}?max_chars=8000` | Resolves an evidence ID and returns its citation, locator, revision and bounded excerpt. When the original dataset is present, the endpoint reopens and verifies the original source; otherwise it marks the response index-only. |
 
+Part 4 exposes additional loopback routes. `GET /api/stats` reads the committed snapshot. `POST /api/graph/neighborhood` accepts `value`, optional `by_id` and optional `predicate`. `GET /api/analytics/schema` lists discovered relations. `POST /api/analytics/query` accepts one validated `sql` statement, positional `params`, and a bounded `limit`. `GET /api/providers` lists local configuration status. `POST /api/providers/check` accepts a hosted `provider` and checks model metadata without sending evidence. Ask and investigation requests can explicitly set `offline_fallback`, which returns the original hosted failure and the provider actually used. The default API failure behavior remains 502 for a failed hosted request. [Workspace setup and opt-in](../README.md)
+
 Request bodies, including chunked bodies, are limited to 64 KiB, questions to 2,000 characters and evidence excerpts to 8,000 characters. Invalid requests return 4xx responses. Unavailable snapshots, saturation and local service failures return 503. Hosted provider failures return 502. Hosted-provider selection is explicit per environment or request, and the request model rejects unknown fields.
 
 ## Output and interpretation

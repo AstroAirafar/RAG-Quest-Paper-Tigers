@@ -378,6 +378,42 @@ def expand(conn, query: str, limit=20, offset=0):
     return output
 
 
+def neighborhood(conn, value, *, by_id=False, predicate=None, limit=28):
+    """Project one small, revision-bound neighborhood from the existing edge table."""
+    revision = conn.execute("SELECT revision FROM binding").fetchone()[0]
+    if by_id:
+        node = conn.execute("SELECT id AS entity_id,kind,label FROM entity WHERE id=?", (value,)).fetchone()
+        candidates = [dict(node)] if node else []
+    else:
+        candidates = resolve(conn, value, limit=20)
+    result = {"dataset_revision": revision, "candidates": candidates, "nodes": [], "edges": [],
+              "predicates": [], "truncated": False}
+    if len(candidates) != 1:
+        return result
+    seed = candidates[0]["entity_id"]
+    result["seed"] = seed
+    scope = "subject=? OR object=?"
+    result["predicates"] = [row[0] for row in conn.execute(
+        f"SELECT DISTINCT predicate FROM edge WHERE {scope} ORDER BY predicate", (seed, seed))]
+    restriction = " AND e.predicate=?" if predicate is not None else ""
+    params = (seed, seed, predicate, limit + 1) if predicate is not None else (seed, seed, limit + 1)
+    edges = [dict(row) for row in conn.execute(f"""
+        SELECT e.subject,e.predicate,e.object,e.raw_object,p.eid AS evidence_id,s.citation,s.source_type,
+               b.eid AS alias_evidence_id,bs.citation AS alias_citation
+        FROM edge e JOIN proof p ON p.item=e.item JOIN src.evidence s ON s.evidence_id=p.eid
+        LEFT JOIN proof b ON b.item=e.basis LEFT JOIN src.evidence bs ON bs.evidence_id=b.eid
+        WHERE ({scope}){restriction}
+        ORDER BY e.predicate,e.subject,e.object,e.item LIMIT ?
+    """, params)]
+    result["edges"] = edges[:limit]
+    result["truncated"] = len(edges) > limit
+    keys = sorted({seed, *(row["subject"] for row in result["edges"]), *(row["object"] for row in result["edges"])})
+    result["nodes"] = [dict(row) for row in conn.execute("""
+        SELECT id,kind,label FROM entity WHERE id IN (SELECT value FROM json_each(?)) ORDER BY kind,id
+    """, (json.dumps(keys),))]
+    return result
+
+
 def register(subparsers):
     for name, description in (("graph-build", "Build evidence-backed entity relationships"),
                               ("entity", "Resolve an exact identifier, name or alias"),

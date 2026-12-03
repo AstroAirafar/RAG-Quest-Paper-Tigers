@@ -2,7 +2,20 @@
 
 ## Current milestone
 
-Phase 3 (v0.3.0) extends the v0.2.0 evidence foundation with bounded iterative investigation, claim-level citation checks, structured case reports and a loopback-only FastAPI service. Preserve the five Phase 1 commands and the Phase 2 store and retrieval contracts. Do not add a frontend, public deployment or remote API binding without a separate milestone request.
+Phase 4 Part 4.2 extends the local investigation workspace with calculation-led answers, evidence-backed timelines and graph exploration, structured analytics and report exports. Preserve the five Phase 1 commands, the Phase 2 store and retrieval contracts, the Phase 3 investigation controls and the Part 4.1 workspace. Keep both services loopback-only. Wait for a separate request before Part 4.3, deployment, comprehensive evaluation or release preparation.
+
+## Phase 4.2 contracts
+
+- Use explicit financial scope, integer paise, a declared transaction grain and complete contributing-row lineage. Distinguish event-backed disputed principal, ledger status, remaining exposure and realized loss. A difference in source populations or material contradictions must stay visible in coverage and reports.
+- Read interactive graph neighborhoods from the revision-bound edge index and cite the recorded edge and any identity basis. Preserve date-only, unzoned and conflicting timestamps outside confirmed event ordering. Export citations, values, scope and unresolved items from the same investigation response.
+- Default the workspace to local. Hosted requests require server-side opt-in, explicit provider selection, bounded evidence, configured environment keys and a visible fallback outcome. A model-metadata check sends no evidence. Workspace analytics uses the validated read-only engine and human-supplied or local schema-grounded SQL.
+
+## Phase 4.1 contracts
+
+- Maintain `docs/phase-4-progress.md` after major implementation and verification steps. Record current work, measured results, execution commands, pending checks and the next action.
+- Use the controlled same-origin Next.js proxy for the local evidence API. Allowlist upstream routes and methods, bound request sizes and deadlines, and preserve Host and Origin checks on both services.
+- Render citation labels exactly as returned and link claim citations to their matching evidence IDs and dataset revision. Distinguish original-source verification from indexed previews and source checks from semantic support.
+- Keep dashboard counts tied to the active store. Show actual processing and completed backend activity. Keep questions, findings and evidence previews in workspace memory. Keep official and holdout questions in evaluation and test code.
 
 ## Phase 2 contracts
 

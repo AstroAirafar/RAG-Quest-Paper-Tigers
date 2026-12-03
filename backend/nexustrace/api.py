@@ -139,6 +139,7 @@ class _Request(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     provider: Literal["local", "openai", "anthropic", "gemini"] | None = None
     model: str | None = Field(default=None, max_length=128)
+    offline_fallback: bool = False
 
 
 class AskRequest(_Request):
@@ -154,6 +155,25 @@ class EvidenceSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     source_type: str | None = None
     limit: int = Field(default=10, ge=1, le=30)
+
+
+class GraphRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    value: str = Field(min_length=1, max_length=240)
+    by_id: bool = False
+    predicate: str | None = Field(default=None, max_length=80)
+
+
+class AnalyticsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sql: str = Field(min_length=1, max_length=8192)
+    params: list[str | int | float | None] = Field(default_factory=list, max_length=128)
+    limit: int = Field(default=50, ge=1, le=100)
+
+
+class ProviderCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["openai", "anthropic", "gemini"]
 
 
 @dataclass(frozen=True)
@@ -178,7 +198,12 @@ def _new_investigator(config: ApiConfig, provider: Provider | None) -> Investiga
 
 def create_app(config: ApiConfig | None = None, investigator: Investigator | None = None) -> FastAPI:
     settings = config or ApiConfig()
-    default_provider = configured()
+    provider_configuration_warning = None
+    try:
+        default_provider = configured()
+    except ValueError as exc:
+        default_provider = None
+        provider_configuration_warning = str(exc)
     default_service = investigator or _new_investigator(settings, default_provider)
     services: OrderedDict[tuple[str, str | None], Investigator] = OrderedDict()
     services_lock = threading.Lock()
@@ -210,11 +235,21 @@ def create_app(config: ApiConfig | None = None, investigator: Investigator | Non
             return services[identity]
 
     def run_question(request: _Request, mode: str):
-        service = service_for(request.provider, request.model)
+        requested = request.provider or (default_provider.name if default_provider else "local")
         try:
-            return service.run(request.question, mode=mode)
-        except ProviderError as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
+            try:
+                service = service_for(request.provider, request.model)
+                result = service.run(request.question, mode=mode)
+                return {"provider_requested": requested, "provider_used": requested, **result}
+            except (ProviderError, HTTPException) as exc:
+                if not request.offline_fallback or requested == "local":
+                    if isinstance(exc, HTTPException):
+                        raise
+                    raise HTTPException(status_code=502, detail=str(exc)) from exc
+                local = service_for("local", None)
+                result = local.run(request.question, mode=mode)
+                message = exc.detail if isinstance(exc, HTTPException) else str(exc)
+                return {**result, "provider_requested": requested, "provider_used": "local", "provider_warning": message}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except (OSError, sqlite3.Error) as exc:
@@ -246,6 +281,8 @@ def create_app(config: ApiConfig | None = None, investigator: Investigator | Non
                 "semantic_index_available": semantic_ready,
                 "graph_index_available": graph_ready,
                 "provider": default_provider.name if default_provider else "local",
+                "provider_model": default_provider.model if default_provider else None,
+                "provider_configuration_warning": provider_configuration_warning,
             }
         except (OSError, ValueError, sqlite3.Error) as exc:
             raise HTTPException(status_code=503, detail="Evidence snapshot is unavailable.") from exc
@@ -257,6 +294,81 @@ def create_app(config: ApiConfig | None = None, investigator: Investigator | Non
     @app.post("/api/investigations")
     def investigate_endpoint(request: InvestigationRequest):
         return run_question(request, request.mode)
+
+    @app.get("/api/providers")
+    def provider_options():
+        options = [{"name": "local", "available": True, "model": None}]
+        for name in ("openai", "anthropic", "gemini"):
+            try:
+                option = configured(name)
+                options.append({"name": name, "available": True, "model": option.model})
+            except ValueError as exc:
+                options.append({"name": name, "available": False, "model": None, "detail": str(exc)})
+        return {"options": options, "default": default_provider.name if default_provider else "local",
+                "warning": provider_configuration_warning}
+
+    @app.post("/api/providers/check")
+    def provider_check(request: ProviderCheck):
+        try:
+            provider = configured(request.provider)
+            provider.probe()
+            return {"name": provider.name, "model": provider.model, "access": "confirmed"}
+        except ProviderError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/graph/neighborhood")
+    def graph_neighborhood(request: GraphRequest):
+        from . import graph
+
+        if not request.value.strip():
+            raise HTTPException(status_code=422, detail="Enter an entity name or identifier.")
+        try:
+            with graph.open_graph(settings.store_path, settings.graph_path) as conn:
+                return graph.neighborhood(conn, request.value, by_id=request.by_id, predicate=request.predicate)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            raise HTTPException(status_code=503, detail="The revision-bound local entity graph is unavailable.") from exc
+
+    @app.get("/api/analytics/schema")
+    def analytics_schema():
+        from . import analytics
+
+        try:
+            return analytics.schema(settings.store_path)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            raise HTTPException(status_code=503, detail="The local analytics catalog is unavailable.") from exc
+
+    @app.post("/api/analytics/query")
+    def analytics_query(request: AnalyticsRequest):
+        from . import analytics
+
+        try:
+            return analytics.query(settings.store_path, request.sql, request.params, limit=request.limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except (OSError, sqlite3.Error) as exc:
+            raise HTTPException(status_code=503, detail="The local analytics service is unavailable.") from exc
+
+    @app.get("/api/stats")
+    def evidence_stats():
+        try:
+            with store.open_store(settings.store_path) as conn:
+                manifest = store.manifest_for(conn)
+                totals = manifest["totals"]
+                sources = [dict(row) for row in conn.execute(
+                    "SELECT source_type, count(*) AS records, count(DISTINCT source_path) AS files "
+                    "FROM evidence GROUP BY source_type ORDER BY source_type"
+                )]
+                return {
+                    "dataset_revision": manifest["dataset_revision"],
+                    "indexed_records": totals["indexed"],
+                    "source_files": totals.get("files", sum(source["files"] for source in sources)),
+                    "identifier_links": totals["identifier_links"],
+                    "sources": sources,
+                }
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            raise HTTPException(status_code=503, detail="Evidence snapshot is unavailable.") from exc
 
     @app.post("/api/evidence/search")
     def evidence_search(request: EvidenceSearchRequest):
@@ -275,13 +387,15 @@ def create_app(config: ApiConfig | None = None, investigator: Investigator | Non
             raise HTTPException(status_code=503, detail="The local evidence service is unavailable.") from exc
 
     @app.get("/api/evidence/{evidence_id}")
-    def evidence_get(evidence_id: str, max_chars: int = Query(default=8000, ge=1, le=8000)):
+    def evidence_get(evidence_id: str, max_chars: int = Query(default=8000, ge=1, le=8000),
+                     include_fields: bool = False):
         if not _EVIDENCE_ID.fullmatch(evidence_id):
             raise HTTPException(status_code=404, detail="Evidence ID not found.")
         try:
             with store.open_store(settings.store_path) as conn:
                 row = conn.execute(
-                    "SELECT evidence_id,source_type,source_path,source_id,locator,citation,timestamp_utc,text "
+                    "SELECT evidence_id,source_type,source_path,source_id,locator,citation,timestamp_utc,text,"
+                    "timestamp_raw,metadata "
                     "FROM evidence WHERE evidence_id=?", (evidence_id,)
                 ).fetchone()
                 if row is None:
@@ -289,6 +403,8 @@ def create_app(config: ApiConfig | None = None, investigator: Investigator | Non
                 item = dict(row)
                 item["locator"] = json.loads(item["locator"])
                 text = item.pop("text")
+                timestamp_raw = item.pop("timestamp_raw")
+                metadata = item.pop("metadata")
                 item["original_verified"] = settings.dataset_path.is_dir()
                 if item["original_verified"]:
                     original = inspect_original(settings.dataset_path, conn, evidence_id)
@@ -296,6 +412,11 @@ def create_app(config: ApiConfig | None = None, investigator: Investigator | Non
                     item["source_sha256"] = original["source_sha256"]
                 else:
                     item["source_verification"] = "Original dataset is unavailable; excerpt is from the bound index."
+                if include_fields:
+                    metadata = json.loads(metadata)
+                    item["timestamp_raw"] = timestamp_raw
+                    item["fields"] = next((metadata[key] for key in ("row", "raw", "fields")
+                                           if key in metadata), {})
                 item["excerpt"] = text[:max_chars]
                 item["truncated"] = len(text) > max_chars
                 item["dataset_revision"] = store.manifest_for(conn)["dataset_revision"]

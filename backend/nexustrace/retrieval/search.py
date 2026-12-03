@@ -105,6 +105,8 @@ def fuse(channels, k=60):
 
 
 def _snippet(text, tokens, span=None, cap=2200):
+    from ..money import MONEY
+
     start, end = span or (0, len(text))
     if end - start > cap:
         # Use a matching continuous excerpt. Offsets always address the original parent.
@@ -112,6 +114,12 @@ def _snippet(text, tokens, span=None, cap=2200):
         options = range(start, end, cap // 2)
         start = max(options, key=lambda pos: len(terms & {s.casefold() for s in _TOKEN.findall(text[pos:min(end,pos + cap)])}))
         end = min(start + cap, end)
+    if start or end < len(text):
+        for amount in MONEY.finditer(text):
+            if amount.start() < start < amount.end():
+                start = amount.end()
+            if amount.start() < end < amount.end():
+                end = amount.start()
     return text[start:end], [start, end]
 
 

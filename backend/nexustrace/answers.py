@@ -145,7 +145,9 @@ def compose(store_path, conn, question, hits):
             if name:
                 value = f"{name} ({value})"
                 sources.append(row)
-        claims.append(_claim(f"{field.replace('_inr','').replace('_',' ').capitalize()}: {value}.", *sources))
+        claim = _claim(f"{field.replace('_inr','').replace('_',' ').capitalize()}: {value}.", *sources)
+        claim["record_field"] = field
+        claims.append(claim)
     messages = by_role.get("communication",[])
     if "eligibility" in requested:
         observations = []

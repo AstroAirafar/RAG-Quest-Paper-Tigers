@@ -40,6 +40,10 @@ credentials/
 # Frontend
 node_modules/
 .next/
+next-env.d.ts
+*.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/
 dist/
 build/
 

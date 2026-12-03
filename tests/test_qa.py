@@ -23,8 +23,16 @@ class ProviderTests(unittest.TestCase):
             self.assertIsNone(configured())
             with self.assertRaisesRegex(ValueError, "OPENAI_API_KEY"):
                 configured("openai", "test-model")
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-secret"}):
-            self.assertNotIn("test-secret", repr(configured("gemini", "test-model")))
+            with self.assertRaisesRegex(ValueError, "NEXUSTRACE_VERTEX_PROJECT"):
+                configured("gemini")
+        with patch.dict(os.environ, {
+            "NEXUSTRACE_VERTEX_PROJECT": "nexustrace-rag-quest",
+            "NEXUSTRACE_VERTEX_LOCATION": "global",
+        }, clear=True):
+            provider = configured("gemini")
+            self.assertEqual((provider.model, provider.project, provider.location),
+                             ("gemini-3.5-flash", "nexustrace-rag-quest", "global"))
+            self.assertEqual(provider.key, "")
             with self.assertRaisesRegex(ValueError, "model ID"):
                 configured("gemini", "../another/path")
 
@@ -32,7 +40,6 @@ class ProviderTests(unittest.TestCase):
         for name, envelope in (
             ("openai", {"choices": [{"message": {"content": "response"}}]}),
             ("anthropic", {"content": [{"type": "text", "text": "response"}]}),
-            ("gemini", {"candidates": [{"content": {"parts": [{"text": "response"}]}}]}),
         ):
             with self.subTest(provider=name), patch("backend.nexustrace.providers.build_opener") as op:
                 op.return_value.open.return_value = io.BytesIO(json.dumps(envelope).encode())
@@ -272,6 +279,25 @@ class AnswerTests(unittest.TestCase):
         })
         with self.assertRaisesRegex(ValueError, "exact quotation"):
             _synthesize(provider, "Review interval?", [self.source])
+
+    def test_hosted_synthesis_sends_only_bounded_redacted_passages(self):
+        source = dict(
+            self.source,
+            passage="Contact alice@example.com or +91 98765 43210. api_key=secret-value. " + "x" * 3000,
+        )
+        provider = Mock()
+        provider.complete.return_value = 'Structured answer: {"claims":[]} End.'
+        self.assertEqual(_synthesize(provider, "Review evidence?", [source]), [])
+        payload = json.loads(provider.complete.call_args.args[1])
+        self.assertIn("claims", provider.complete.call_args.kwargs["response_json_schema"]["properties"])
+        sent = payload["sources"][0]["text"]
+        self.assertIn("[REDACTED_EMAIL]", sent)
+        self.assertIn("[REDACTED_PHONE]", sent)
+        self.assertIn("[REDACTED_SECRET]", sent)
+        self.assertNotIn("alice@example.com", sent)
+        self.assertNotIn("98765 43210", sent)
+        self.assertNotIn("secret-value", sent)
+        self.assertLessEqual(len(sent), 1200)
 
     def test_sql_planner_receives_schema_and_requires_structured_params(self):
         provider = Mock()
